@@ -14,9 +14,14 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { APIError, ScrapeUnblockerClient, errorForStatus } from "scrapeunblocker";
 import { registerPluginTools } from "./plugin-tools.js";
-import { registerReadingTools, type PageSourceParams } from "./reading-tools.js";
+import {
+  registerReadingTools,
+  unresolvedNote,
+  unresolvedOrganicCount,
+  type PageSourceParams,
+} from "./reading-tools.js";
 
-const VERSION = "0.13.2";
+const VERSION = "0.13.3";
 
 /** Default API host, matching the SDK. */
 const DEFAULT_BASE_URL = "https://api.scrapeunblocker.com";
@@ -900,9 +905,10 @@ server.registerTool(
         pages_to_check: args.pages_to_check ?? 1,
         full_urls: args.full_urls ? true : undefined,
       });
-      return {
-        content: [{ type: "text", text: JSON.stringify(results, null, 2) }],
-      };
+      const content = [{ type: "text" as const, text: JSON.stringify(results, null, 2) }];
+      const unresolved = args.full_urls ? 0 : unresolvedOrganicCount(results);
+      if (unresolved) content.push({ type: "text" as const, text: unresolvedNote(unresolved) });
+      return { content };
     } catch (err) {
       return { content: [{ type: "text", text: errorText(err) }], isError: true };
     }

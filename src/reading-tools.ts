@@ -58,6 +58,50 @@ interface OrganicResult {
   title: string;
   url: string;
   description: string;
+  /** The breadcrumb Google shows under the title ("lt.wikipedia.org › wiki › Vilnius"). */
+  displayedUrl: string;
+}
+
+/**
+ * Whether a search result's `url` is a stand-in rather than the result's page.
+ *
+ * Google gives out a results page's links a few at a time. Until a result's
+ * link comes, the API returns the site's root as its `url` (or the Google
+ * redirect link when Google shows no site), while the breadcrumb Google prints
+ * under the title still names the deeper page ("lt.wikipedia.org › wiki ›
+ * Vilnius"). A result whose page really is the site's root has no path in its
+ * breadcrumb.
+ */
+export function isUnresolvedResult(url: string, displayedUrl?: unknown): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (/^(www\.)?google\.com$/i.test(parsed.hostname) && /^\/(goto|url)$/.test(parsed.pathname)) return true;
+  const atRoot = (parsed.pathname === "/" || parsed.pathname === "") && !parsed.search;
+  return atRoot && typeof displayedUrl === "string" && displayedUrl.includes("\u203a");
+}
+
+/** Said after google_search results that carry stand-in URLs. */
+export function unresolvedNote(count: number): string {
+  const one = count === 1;
+  return (
+    `\n\nNote: ${count} organic ${one ? "result has" : "results have"} only the site's home page as ` +
+    `\`url\`: Google had not given out ${one ? "its page" : "their pages"} yet (\`displayedUrl\` shows ` +
+    `the page). With full_urls: true every result has its real URL; billed the same, up to about ` +
+    `40 seconds longer.`
+  );
+}
+
+/** How many organic results of a `/serpApi` answer carry a stand-in `url`. */
+export function unresolvedOrganicCount(serp: unknown): number {
+  const organic = (serp as { organic?: unknown })?.organic;
+  if (!Array.isArray(organic)) return 0;
+  return organic.filter(
+    (item) => typeof item?.url === "string" && isUnresolvedResult(item.url, item.displayedUrl),
+  ).length;
 }
 
 function text(body: string, isError = false): ToolResult {
@@ -100,6 +144,7 @@ function organicResults(serp: unknown): OrganicResult[] {
       title: typeof item.title === "string" ? item.title : url,
       url,
       description: typeof item.description === "string" ? item.description : "",
+      displayedUrl: typeof item.displayedUrl === "string" ? item.displayedUrl : "",
     });
   }
   return out;
@@ -184,8 +229,9 @@ export function registerReadingTools(server: McpServer, options: ReadingToolsOpt
       description:
         "Search Google through the ScrapeUnblocker API (https://docs.scrapeunblocker.com) and " +
         "read the top results in one call: returns Google's AI Overview when there is one, " +
-        "each of the first `results` pages (default 3, max 5) as Markdown, and the other " +
-        "organic results as title, URL and snippet. Use it to answer a question from the " +
+        "each of the first `results` pages (default 3, max 5) as Markdown, passing over a " +
+        "result whose page Google has not given out yet, and the other organic results as " +
+        "title, URL and snippet. Use it to answer a question from the " +
         "live web. Billed as one request for the search plus one per page read.",
       inputSchema: {
         keyword: z.string().min(1).describe("The search query."),
@@ -219,7 +265,14 @@ export function registerReadingTools(server: McpServer, options: ReadingToolsOpt
         return text(`Google returned no organic results for "${args.keyword}". The search was billed as one request.`);
       }
 
-      const toRead = organic.slice(0, args.results ?? SEARCH_DEFAULT_RESULTS);
+      // A result whose page Google had not given out yet would be read as its
+      // site's home page, so the next result with a real page is read instead.
+      const unresolved = new Set(organic.filter((r) => isUnresolvedResult(r.url, r.displayedUrl)));
+      const toRead = organic
+        .filter((r) => !unresolved.has(r))
+        .slice(0, args.results ?? SEARCH_DEFAULT_RESULTS);
+      const lastRead = toRead.length ? organic.indexOf(toRead[toRead.length - 1]) : organic.length;
+      const skipped = organic.filter((r, i) => unresolved.has(r) && i < lastRead).length;
       const pages = await Promise.allSettled(
         toRead.map((r) =>
           withDeadline(
@@ -231,7 +284,12 @@ export function registerReadingTools(server: McpServer, options: ReadingToolsOpt
 
       const parts = [
         `Google results for "${args.keyword}": ${toRead.length} read below. Billed as one ` +
-          `search plus one request per page read.`,
+          `search plus one request per page read.` +
+          (skipped
+            ? ` ${skipped} higher-ranked ${skipped === 1 ? "result was" : "results were"} not read: ` +
+              `Google had not given out ${skipped === 1 ? "its page" : "their pages"} yet, only the site, ` +
+              `so ${skipped === 1 ? "it is" : "they are"} listed under Other results.`
+            : ""),
       ];
       if (overview) parts.push(`## Google AI Overview\n\n${overview}`);
       toRead.forEach((r, i) => {
@@ -242,10 +300,17 @@ export function registerReadingTools(server: McpServer, options: ReadingToolsOpt
             : `URL: ${r.url}\n\nCould not read this page: ${options.errorText(page.reason)}\nSnippet: ${r.description}`;
         parts.push(`## ${i + 1}. ${r.title}\n\n${body}`);
       });
-      const rest = organic.slice(toRead.length);
+      const rest = organic.filter((r) => !toRead.includes(r));
       if (rest.length) {
         parts.push(
-          "## Other results\n\n" + rest.map((r) => `- [${r.title}](${r.url}): ${r.description}`).join("\n"),
+          "## Other results\n\n" +
+            rest
+              .map(
+                (r) =>
+                  `- [${r.title}](${r.url}): ${r.description}` +
+                  (unresolved.has(r) ? ` (page not given out yet; Google shows ${r.displayedUrl})` : ""),
+              )
+              .join("\n"),
         );
       }
       return text(parts.join("\n\n"));

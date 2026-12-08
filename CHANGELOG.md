@@ -2,6 +2,20 @@
 
 All notable changes to `scrapeunblocker-mcp` are documented here.
 
+## 0.13.3
+
+- `search_and_read` no longer reads a result whose page Google had not given
+  out yet. Until Google releases a result's link, the API has only the site's
+  home page as its `url` (the breadcrumb `displayedUrl` still names the deeper
+  page), so the tool read the site's home page under the result's title. Such
+  a result is now passed over for the next one and listed under Other results.
+- `google_search` without `full_urls` adds a note saying how many organic
+  results have only the site's home page as `url`.
+- Shopee removed from the plugin catalog: the API deactivated the plugin (its
+  paths answer 410, not billed).
+- Dependencies: `npm audit` clean again (cross-spawn, hono and
+  @hono/node-server patch releases, all through the MCP SDK).
+
 ## 0.13.0
 
 - New `capture_xhr` tool, for the API's `capture_xhr` parameter: the page is
