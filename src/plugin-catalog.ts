@@ -777,7 +777,7 @@ export const PLUGINS: PluginInfo[] = [
     "category": "Google",
     "path": "/maps/google-local",
     "fixed": {},
-    "description": "Runs a Google Local (`tbm=lcl`) search for `keyword` and returns up to ~20 businesses as JSON: `name`, `rating`, `reviews`, `price`, `category`, `address`, `phone`, `website`, `hours`, and a top `review_snippet`. `phone` and `website` are null when Google does not render them for that result - service businesses (plumbers, contractors) almost always carry both. Local results are location-sensitive - set `proxy_country` (and optionally `gl`/`hl`) to target a market.",
+    "description": "Runs a Google Local (`tbm=lcl`) search for `keyword` and returns ~20 businesses per page as JSON: `name`, `rating`, `reviews`, `price`, `category`, `address`, `phone`, `website`, `hours`, and a top `review_snippet`. Set `pages` (up to 10) to get more: the pages are merged without repeats and each page that returned new businesses is billed as one request (`pagesFetched`). `phone` and `website` are null when Google does not render them for that result - service businesses (plumbers, contractors) almost always carry both. Local results are location-sensitive - set `proxy_country` (and optionally `gl`/`hl`) to target a market.",
     "params": [
       {
         "name": "keyword",
@@ -803,6 +803,13 @@ export const PLUGINS: PluginInfo[] = [
         "type": "string",
         "required": false,
         "description": "Google country of search, ISO-2 lowercase, e.g. 'us', 'de'."
+      },
+      {
+        "name": "pages",
+        "type": "integer",
+        "required": false,
+        "description": "How many result pages to fetch (~20 businesses each), merged into one `results` list without repeats. Each page that returns new businesses is billed as one request; `pagesFetched` shows how many were. A search can run out of results before `pages`.",
+        "default": 1
       }
     ]
   },

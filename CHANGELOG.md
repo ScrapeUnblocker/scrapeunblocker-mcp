@@ -2,6 +2,13 @@
 
 All notable changes to `scrapeunblocker-mcp` are documented here.
 
+## 0.14.1
+
+- `google_local` takes `pages` (1-10, default 1): how many result pages to
+  fetch, about 20 businesses each, merged into one `results` list without
+  repeats. Each page that returned new businesses is billed as one request;
+  `pagesFetched` in the result shows how many were.
+
 ## 0.14.0
 
 - New `screenshot` tool, for the API's `screenshot` parameter: the page is
