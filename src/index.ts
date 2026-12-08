@@ -14,6 +14,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { APIError, ScrapeUnblockerClient, errorForStatus } from "scrapeunblocker";
 import { registerPluginTools } from "./plugin-tools.js";
+import { registerScreenshotTool, type ScreenshotParams } from "./screenshot-tool.js";
 import {
   registerReadingTools,
   unresolvedNote,
@@ -21,7 +22,7 @@ import {
   type PageSourceParams,
 } from "./reading-tools.js";
 
-const VERSION = "0.13.3";
+const VERSION = "0.14.0";
 
 /** Default API host, matching the SDK. */
 const DEFAULT_BASE_URL = "https://api.scrapeunblocker.com";
@@ -207,6 +208,20 @@ async function getPageSourceRaw(params: QueryParams): Promise<RawResponse> {
   };
 }
 
+/**
+ * POST `/getPageSource` and return the response unread, for the screenshot
+ * tool, which reads image bytes and headers.
+ */
+async function postPageSource(params: ScreenshotParams, signal: AbortSignal): Promise<Response> {
+  const apiKey = resolveApiKey();
+  if (!apiKey) throw new Error(MISSING_KEY_MESSAGE);
+  return fetch(pageSourceUrl(params), {
+    method: "POST",
+    headers: requestHeaders(apiKey),
+    signal,
+  });
+}
+
 /** The SDK client's defaults, so a page read as Markdown gets fetch_html's patience. */
 const READ_TIMEOUT_MS = 180_000;
 const READ_RETRIES = 2;
@@ -261,7 +276,7 @@ const server = new McpServer({
 });
 
 // ---------------------------------------------------------------------------
-// Shared schema for interactive browser steps (used by browse_page).
+// Shared schema for interactive browser steps (browse_page, capture_xhr, screenshot).
 // ---------------------------------------------------------------------------
 
 /**
@@ -739,6 +754,15 @@ server.registerTool(
     }
   },
 );
+
+// ---------------------------------------------------------------------------
+// Tool: screenshot
+// ---------------------------------------------------------------------------
+registerScreenshotTool(server, {
+  post: postPageSource,
+  stepSchema,
+  errorText,
+});
 
 // ---------------------------------------------------------------------------
 // Tool: list_elements

@@ -15,6 +15,7 @@ You bring your **own** API key. Nothing is shared or proxied through us.
 | `fetch_html` | Fetch the fully rendered HTML of a URL. |
 | `browse_page` | Run interactive browser `steps` on a page (click, type, select, scroll, wait), then return the resulting HTML. Not read-only: it acts on the website. |
 | `capture_xhr` | Load a page in a real browser and return the JSON its own API calls received (every XHR/fetch whose URL contains a fragment such as `/api/search`), with optional `steps` to make the page fire the call. For sites that render from a JSON API refusing direct requests. Not read-only when steps act on the site. |
+| `screenshot` | Take a screenshot of a page in a real browser and return it as an image (JPEG by default, or PNG), with its size: the visible window, or the whole page with `full_page` (cut at 16,000 px). Optional `steps` run before the shot. Not read-only when steps act on the site. |
 | `list_elements` | List a page's notable elements with a ready-to-use selector for each (selector discovery). |
 | `fetch_parsed` | Fetch a page and return AI-parsed structured JSON. |
 | `google_search` | Run a Google search and return the results page as JSON: organic results with real URLs, favicons, sitelinks and ratings, ads, AI Overview, People also ask, related searches with links, knowledge panel, news, videos, local and shopping results. Set `full_urls: true` to get every result's exact page URL: Google gives out the last links up to about 40 seconds after the search, so the call takes that much longer (billed the same). Without it, a result whose link has not come yet has the site's home page as its `url`. |
@@ -66,6 +67,26 @@ Steps are **not idempotent** - they run once per call - and they act on the
 website, so `browse_page` is the one tool not marked read-only. If a step fails,
 `browse_page` returns which step failed, why, and the page HTML at that moment so
 you can fix the selector and retry.
+
+### Screenshots
+
+`screenshot` returns the page as an MCP image content block plus a line with its
+size in pixels, format and bytes:
+
+```json
+{ "url": "https://books.toscrape.com/", "full_page": false, "format": "jpeg" }
+```
+
+- `full_page` (default `false`): the visible window, or the whole page. The API
+  cuts a page longer than 16,000 px, and the result says so.
+- `format` (default `jpeg`): the image goes into the model's context, and a page
+  screenshot in JPEG is often half the size of the PNG or less while its text
+  stays readable. Ask for `png` for lossless text and exact colours.
+- `steps` (optional): the same actions as `browse_page`, run before the shot.
+- An image over 8,000 px a side or 5 MB encoded (the most the Claude API takes in
+  one image) still comes back, with a note: Claude Code scales it down, a client
+  that passes it on unchanged may have the model call refused. A full-page JPEG
+  is usually well under that; a long page cut at 16,000 px is not.
 
 ### List elements (discover selectors first)
 
@@ -145,6 +166,7 @@ SCRAPEUNBLOCKER_KEY=your_api_key_here npx -y scrapeunblocker-mcp
 - "This page keeps blocking me: <url>. Use fetch_html to get it."
 - "List the elements on <url>, then use browse_page to type 'laptop' into the search box, press Enter, wait for the results, and give me the HTML."
 - "Search Google for 'best running shoes 2026' and give me the top 5 links."
+- "Take a screenshot of https://books.toscrape.com/ and describe the page layout."
 - "Read https://en.wikipedia.org/wiki/Web_scraping as Markdown and summarise it in five bullets."
 - "Search the web for the current population of Vilnius and cite the pages you read."
 - "Find coffee makers on Target under $50 and compare them with Walmart's."

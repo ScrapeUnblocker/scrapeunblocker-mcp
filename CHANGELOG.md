@@ -2,6 +2,23 @@
 
 All notable changes to `scrapeunblocker-mcp` are documented here.
 
+## 0.14.0
+
+- New `screenshot` tool, for the API's `screenshot` parameter: the page is
+  loaded in a real browser and comes back as an MCP image content block, with
+  a line giving its size in pixels, format and bytes, and whether a long page
+  was cut. `full_page` (default false: the visible window; true: the whole
+  page, cut at 16,000 px), `format` (`jpeg` by default, `png`),
+  `proxy_country` and optional `steps` run before the shot. A failed step is
+  reported without the page HTML; the target's own 404/410 page comes back as
+  an image, marked as such.
+- JPEG is the default because the image goes into the model's context: on
+  the pages tried it was 20-63% smaller than PNG (a full-page shot of
+  books.toscrape.com: 290 KB against 775 KB) with readable text.
+- An image over 8,000 px a side or 5 MB encoded (the Claude API's limit for
+  one image) is still returned, with a note that a client may scale it down
+  or refuse it.
+
 ## 0.13.3
 
 - `search_and_read` no longer reads a result whose page Google had not given
