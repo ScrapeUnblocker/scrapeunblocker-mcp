@@ -2,6 +2,21 @@
 
 All notable changes to `scrapeunblocker-mcp` are documented here.
 
+## 0.15.1
+
+- `google_lens` (through `run_plugin`) takes two new parameters. `tab` picks
+  which Lens results come back: `visual` (default) - the visual matches, as
+  before; `exact` - Lens's Exact matches: the pages that use this same image
+  (any size or crop), returned in `exactMatches`, each with `title`, `url`,
+  `domain`, `source`, `date` when Google shows one, the image's `width` and
+  `height` on that page, `thumbnailUrl` and `position`, with `totalMatches`
+  for how many the tab lists. An image no other page uses returns an empty
+  `exactMatches`. `full_urls: true` (with `tab: "exact"`) waits up to about
+  40 seconds longer for the matches' real page URLs; without it, a match
+  whose link has not come yet has a Google redirect link as its `url` and
+  `domain` null. Billed the same. The plugin catalog is regenerated from the
+  public OpenAPI spec for that one entry.
+
 ## 0.15.0
 
 - `google_search` takes an optional `language`: the language of the Google

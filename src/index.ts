@@ -22,7 +22,7 @@ import {
   type PageSourceParams,
 } from "./reading-tools.js";
 
-const VERSION = "0.15.0";
+const VERSION = "0.15.1";
 
 /** Default API host, matching the SDK. */
 const DEFAULT_BASE_URL = "https://api.scrapeunblocker.com";

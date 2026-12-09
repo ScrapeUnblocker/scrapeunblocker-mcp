@@ -1531,7 +1531,7 @@ export const PLUGINS: PluginInfo[] = [
     "category": "Google",
     "path": "/images/google-lens",
     "fixed": {},
-    "description": "Runs a Google Lens search for the image at `url` and returns its visual matches as JSON (usually ~60). Every match carries `title`, `url` (the page the image is on), `domain`, `source` (site name), `imageUrl` (the matching image), `thumbnailUrl`, `width`, `height` and `position`; product matches add `price` and `currency` (and `product` details) when Google has them, and `priceText`, `rating` and `reviews` as the tile shows them. `relatedSearches` lists what Lens recognised in the image (e.g. 'Eiffel Tower', with its Knowledge Graph id) and `aiOverview` is Google's own description of the image when it is ready in time (else null). Shopping matches follow the country the request comes from - set `proxy_country` for a market (a US request is served from a European exit, where Google loads Lens matches; `proxyCountry` in the response says which).",
+    "description": "Runs a Google Lens search for the image at `url` and returns its visual matches as JSON (usually ~60). Every match carries `title`, `url` (the page the image is on), `domain`, `source` (site name), `imageUrl` (the matching image), `thumbnailUrl`, `width`, `height` and `position`; product matches add `price` and `currency` (and `product` details) when Google has them, and `priceText`, `rating` and `reviews` as the tile shows them. `relatedSearches` lists what Lens recognised in the image (e.g. 'Eiffel Tower', with its Knowledge Graph id) and `aiOverview` is Google's own description of the image when it is ready in time (else null). Shopping matches follow the country the request comes from - set `proxy_country` for a market (a US request is served from a European exit, where Google loads Lens matches; `proxyCountry` in the response says which). `tab=exact` returns Lens's Exact matches instead, in `exactMatches`: the pages that use this same image, each with `title`, `url`, `domain`, `source` (site name), `date` when Google shows one, the image's `width` and `height` on that page, `thumbnailUrl` and `position`; `totalMatches` is how many the tab lists.",
     "params": [
       {
         "name": "url",
@@ -1561,7 +1561,20 @@ export const PLUGINS: PluginInfo[] = [
         "name": "max_results",
         "type": "integer",
         "required": false,
-        "description": "Optional cap on the visual matches returned (1-100; default: all, usually ~60)."
+        "description": "Optional cap on the matches returned (1-100; default: all on the tab up to 100 - usually ~60 visual matches)."
+      },
+      {
+        "name": "tab",
+        "type": "string",
+        "required": false,
+        "description": "Which Lens results to return: 'visual' (default) - the visual matches, similar-looking images with the pages they are on; 'exact' - the Exact matches, the pages that use this same image (any size or crop), returned in `exactMatches` (empty when Lens finds no other page using the image)."
+      },
+      {
+        "name": "full_urls",
+        "type": "boolean",
+        "required": false,
+        "description": "With tab=exact: wait longer for the matches' real page URLs. Google releases a results page's links a few at a time. Without this flag the call returns sooner, and a match whose link has not come yet has a Google redirect link as its `url` and `domain` null. With it, the call takes up to about 40 seconds longer and more matches carry their real URL. Billed the same.",
+        "default": false
       }
     ]
   },
