@@ -2,6 +2,21 @@
 
 All notable changes to `scrapeunblocker-mcp` are documented here.
 
+## 0.15.0
+
+- `google_search` takes an optional `language`: the language of the Google
+  interface as a language code (`de`, `fr`, `pt-BR`, `zh-TW`, Google's `hl`).
+  English when omitted. Google ranks by it too, so `language: "de"` with
+  `proxy_country: "DE"` returns what a German user sees. The result's
+  `language` field says which language was used; a value that is not a
+  language code gets a 422 from the API. It is sent to `/serpApi` only when
+  set, so calls without it are unchanged.
+- The tool description lists the results page's new blocks: short videos,
+  images, discussions and forums, related websites, hotels and sponsored
+  products (videos also carry `views`).
+- `full_urls` also follows the links of video, short video, discussion and
+  related-website cards to the real page.
+
 ## 0.14.1
 
 - `google_local` takes `pages` (1-10, default 1): how many result pages to

@@ -22,7 +22,7 @@ import {
   type PageSourceParams,
 } from "./reading-tools.js";
 
-const VERSION = "0.14.1";
+const VERSION = "0.15.0";
 
 /** Default API host, matching the SDK. */
 const DEFAULT_BASE_URL = "https://api.scrapeunblocker.com";
@@ -888,9 +888,12 @@ server.registerTool(
       "page as structured JSON: organic results with their real URLs, " +
       "favicons, sitelinks and star ratings, ads, the AI Overview, People " +
       "also ask, related searches with their links, the knowledge panel, " +
-      "top stories, videos, local and shopping results. Use this to discover " +
-      "URLs before fetching them. Set `full_urls` when you need the exact " +
-      "page URL of every result.",
+      "top stories, videos, short videos, images, discussions and forums, " +
+      "local results, related websites, hotels, shopping results and " +
+      "sponsored products. Use this to discover URLs before fetching them. " +
+      "Set `full_urls` when you need the exact page URL of every result, and " +
+      "`language` for the language of the Google interface (Google ranks by " +
+      "it too).",
     inputSchema: {
       keyword: z.string().min(1).describe("The search query."),
       proxy_country: z
@@ -915,19 +918,34 @@ server.registerTool(
             "page's links a few at a time, the last ones up to about 40 seconds " +
             "after the search: without it a result whose link has not come yet " +
             "has the site's home page as its `url` (or a Google redirect link), " +
-            "with it the call takes up to about 40 seconds longer. Billed the same.",
+            "with it the call takes up to about 40 seconds longer, and the links " +
+            "of video, short video, discussion and related-website cards are " +
+            "followed to the real page as well. Billed the same.",
+        ),
+      language: z
+        .string()
+        .optional()
+        .describe(
+          "Language of the Google interface, as a language code: 'de', 'fr', " +
+            "'pt-BR', 'zh-TW' (Google's hl). English when omitted. It is more " +
+            "than the labels: Google ranks by it too, so language 'de' with " +
+            "proxy_country 'DE' returns what a German user sees (German " +
+            "Wikipedia, the brand's German accounts). The result's `language` " +
+            "says which language was used.",
         ),
     },
   },
   async (args) => {
     try {
       // Through plugin() because serp() only sends the options it knows, and
-      // full_urls is not among them. The request is otherwise what serp() sends.
+      // full_urls and language are not among them. The request is otherwise
+      // what serp() sends.
       const results = await client().plugin("/serpApi", {
         keyword: args.keyword,
         proxy_country: args.proxy_country,
         pages_to_check: args.pages_to_check ?? 1,
         full_urls: args.full_urls ? true : undefined,
+        language: args.language || undefined,
       });
       const content = [{ type: "text" as const, text: JSON.stringify(results, null, 2) }];
       const unresolved = args.full_urls ? 0 : unresolvedOrganicCount(results);

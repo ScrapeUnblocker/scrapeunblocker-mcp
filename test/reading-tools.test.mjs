@@ -218,6 +218,17 @@ test("google_search passes full_urls only when it is true", async () => {
   ]);
 });
 
+test("google_search passes language only when it is set", async () => {
+  await call("google_search", { keyword: "item price", proxy_country: "DE", language: "de" });
+  await call("google_search", { keyword: "item price", language: "pt-BR", full_urls: true });
+  await call("google_search", { keyword: "item price", language: "" });
+  assert.deepEqual(serpQueries(), [
+    { keyword: "item price", proxy_country: "DE", pages_to_check: "1", language: "de" },
+    { keyword: "item price", pages_to_check: "1", full_urls: "true", language: "pt-BR" },
+    { keyword: "item price", pages_to_check: "1" },
+  ]);
+});
+
 test("every API call names the MCP server and the app it runs in in its User-Agent", async () => {
   await call("search_and_read", { keyword: "item price", results: 2 });
   assert.ok(agents.length >= 3);
