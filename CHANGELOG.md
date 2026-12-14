@@ -2,6 +2,46 @@
 
 All notable changes to `scrapeunblocker-mcp` are documented here.
 
+## 0.16.0
+
+- `skyscanner_flights`, `skyscanner_hotels`, `skyscanner_carhire` and
+  `autoscout24_search` (through `run_plugin`) answer with a short list
+  instead of the plugin's whole JSON, which was too big for a chat: one
+  London-Barcelona weekend of flights is 25 MB, hotels and car hire about
+  1 MB, 40 AutoScout24 listings 210,000 characters (mostly photo links).
+  MCP clients keep a tool result to about 25,000 tokens, so the model got
+  the start of the JSON cut mid-way. The short list is under 15,000
+  characters:
+  - flights: the cheapest itineraries (`limit`, default 20, up to 50) with
+    price, and for each flight origin, destination, departure, arrival,
+    duration, stops and airline; who sells the fare; booking links on the
+    first ones (up to 5 links: a fare sold as separate tickets has one per
+    ticket); `searchUrl` opens the same search on Skyscanner; the cheapest
+    price for direct, one-stop and two-or-more-stop flights.
+  - new flight filters, applied by the server to the full result:
+    `max_stops` (0 = direct only), `depart_after` / `depart_before` for the
+    outbound flight and `return_after` / `return_before` for the return
+    flight, as local times HH:MM. A badly written time is refused before
+    the API is called.
+  - hotels: name, type, stars, rating and review count, area, address,
+    the cheapest price per night and for the stay, and the hotel's page
+    with the stay in its link (`limit`, default 30, up to 100).
+  - car hire: the cheapest quotes (`limit`, default 20, up to 50) with car,
+    class, transmission, seats, bags, supplier, who sells it, rating,
+    pickup type, free cancellation, unlimited mileage, fuel policy and
+    booking links on the first 5.
+  - AutoScout24: make, model and title, price and AutoScout24's price
+    label, condition, first registration, mileage, fuel, transmission,
+    power in hp, city and country, seller type and a short link
+    (`/offers/<id>`, which AutoScout24 redirects to the listing); no photos,
+    phone numbers or engine size (`limit`, default 40, up to 100).
+- `full: true` on these four returns the plugin's whole JSON as before.
+  `full`, `limit` and the flight filters are read by the server and not
+  sent to the API; billing is unchanged.
+- Any other answer (an error body, a changed site) goes out whole, as
+  before. Other plugins are unchanged. A cut result now says the JSON is
+  incomplete, and mentions `max_results` only for plugins that have it.
+
 ## 0.15.1
 
 - `google_lens` (through `run_plugin`) takes two new parameters. `tab` picks

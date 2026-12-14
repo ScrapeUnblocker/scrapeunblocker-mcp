@@ -1,6 +1,7 @@
 /**
  * The plugin tools: `list_plugins` finds a ready-made scraper for a site and
- * its parameters, `run_plugin` runs it and returns its JSON.
+ * its parameters, `run_plugin` runs it and returns its JSON - or, for the
+ * plugins in the compact views file, a short list unless `full` is set.
  *
  * Two tools over a catalog rather than one tool per plugin: a hundred tool
  * definitions would fill the model's context before the user asked anything.
@@ -14,6 +15,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { CATEGORIES as ALL_CATEGORIES, PLUGINS, type PluginInfo, type PluginParam } from "./plugin-catalog.js";
+import { COMPACT_VIEWS } from "./compact-views.js";
 
 /** Longest tool text returned; a bigger result is cut with a note. */
 const MAX_OUTPUT_CHARS = 100_000;
@@ -61,8 +63,13 @@ export interface PluginToolsOptions {
 const text = (t: string, isError = false): ToolResult =>
   isError ? { content: [{ type: "text", text: t }], isError: true } : { content: [{ type: "text", text: t }] };
 
+/** The plugin's API parameters plus the ones this server reads itself (compact-views.ts). */
+function paramsOf(p: PluginInfo): PluginParam[] {
+  return [...p.params, ...(COMPACT_VIEWS[p.name]?.params ?? [])];
+}
+
 function signature(p: PluginInfo): string {
-  return `${p.name}(${p.params.map((q) => (q.required ? `${q.name}*` : q.name)).join(", ")})`;
+  return `${p.name}(${paramsOf(p).map((q) => (q.required ? `${q.name}*` : q.name)).join(", ")})`;
 }
 
 function paramLine(q: PluginParam): string {
@@ -85,7 +92,7 @@ function details(p: PluginInfo): string {
     p.description,
     "",
     "Parameters:",
-    ...p.params.map(paramLine),
+    ...paramsOf(p).map(paramLine),
   ].join("\n");
 }
 
@@ -107,9 +114,16 @@ function listing(plugins: PluginInfo[]): string {
 
 type ParamValue = string | number | boolean | Array<string | number>;
 
-/** Check `params` against the plugin and shape list values the way the API reads them. */
-function prepare(p: PluginInfo, params: Record<string, ParamValue>): Record<string, ParamValue> | string {
-  const known = new Map(p.params.map((q) => [q.name, q]));
+/**
+ * Check `params` against the plugin and shape list values the way the API reads them.
+ * Returns the API's parameters and, apart, the ones this server reads itself.
+ */
+function prepare(
+  p: PluginInfo,
+  params: Record<string, ParamValue>,
+): { api: Record<string, ParamValue>; own: Record<string, ParamValue> } | string {
+  const ownNames = new Set((COMPACT_VIEWS[p.name]?.params ?? []).map((q) => q.name));
+  const known = new Map(paramsOf(p).map((q) => [q.name, q]));
   const unknown = Object.keys(params).filter((k) => !known.has(k));
   if (unknown.length) {
     const fixed = unknown.filter((k) => k in p.fixed);
@@ -119,13 +133,27 @@ function prepare(p: PluginInfo, params: Record<string, ParamValue>): Record<stri
   const missing = p.params.filter((q) => q.required && (params[q.name] === undefined || params[q.name] === ""));
   if (missing.length) return `${p.name} needs ${missing.map((q) => q.name).join(", ")}.`;
   const out: Record<string, ParamValue> = { ...p.fixed };
+  const own: Record<string, ParamValue> = {};
   for (const [key, value] of Object.entries(params)) {
     const q = known.get(key)!;
-    if (q.join && Array.isArray(value)) out[key] = value.join(q.join);
+    if (ownNames.has(key)) own[key] = value;
+    else if (q.join && Array.isArray(value)) out[key] = value.join(q.join);
     else if (q.type === "array" && !Array.isArray(value)) out[key] = [value as string | number];
     else out[key] = value;
   }
-  return out;
+  return { api: out, own };
+}
+
+/** The tool text for a whole result, cut with a note when it is too long. */
+function whole(p: PluginInfo, result: unknown): ToolResult {
+  const body = JSON.stringify(result);
+  if (body.length <= MAX_OUTPUT_CHARS) return text(body);
+  const narrower = p.params.some((q) => q.name === "max_results") ? "fewer results (max_results)" : "a narrower search";
+  return text(
+    body.slice(0, MAX_OUTPUT_CHARS) +
+      `\n\n[Cut at ${MAX_OUTPUT_CHARS} of ${body.length} characters; the JSON above is incomplete. ` +
+      `Ask for ${narrower} to get the whole answer.]`,
+  );
 }
 
 /** The zod type for one catalog parameter; list values are accepted where the API takes several. */
@@ -160,15 +188,22 @@ export function registerPluginTools(server: McpServer, options: PluginToolsOptio
     if (blocked) return blocked;
     const params = prepare(plugin, raw);
     if (typeof params === "string") return text(`${params}\n\n${details(plugin)}`, true);
+    const view = COMPACT_VIEWS[plugin.name];
+    const opts = { ...params.api, ...params.own };
+    const invalid = view?.check?.(opts);
+    if (invalid) return text(`${invalid}\n\n${details(plugin)}`, true);
     try {
-      const result = await options.call(plugin.path, params);
-      const body = JSON.stringify(result);
-      if (body.length <= MAX_OUTPUT_CHARS) return text(body);
-      return text(
-        body.slice(0, MAX_OUTPUT_CHARS) +
-          `\n\n[Cut at ${MAX_OUTPUT_CHARS} of ${body.length} characters - ask for fewer results ` +
-          "(max_results) or a narrower filter to get the whole answer.]",
-      );
+      const result = await options.call(plugin.path, params.api);
+      if (view && params.own.full !== true) {
+        let short: unknown;
+        try {
+          short = view.compact(result, opts);
+        } catch {
+          short = undefined; // an answer of another shape (an error body, a changed site) goes out whole
+        }
+        if (short !== undefined) return text(JSON.stringify(short));
+      }
+      return whole(plugin, result);
     } catch (err) {
       return text(options.errorText(err), true);
     }
@@ -241,7 +276,7 @@ export function registerPluginTools(server: McpServer, options: PluginToolsOptio
   for (const name of FEATURED_PLUGINS) {
     const plugin = BY_NAME.get(name);
     if (!plugin) continue;
-    const shape = Object.fromEntries(plugin.params.map((q) => [q.name, paramType(q)]));
+    const shape = Object.fromEntries(paramsOf(plugin).map((q) => [q.name, paramType(q)]));
     server.registerTool(
       plugin.name,
       {
