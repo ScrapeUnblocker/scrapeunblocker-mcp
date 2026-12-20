@@ -2,6 +2,15 @@
 
 All notable changes to `scrapeunblocker-mcp` are documented here.
 
+## 0.16.1
+
+- `trustpilot_reviews` (through `run_plugin`): the description now says that
+  Trustpilot shows 10 pages (200 reviews) of each filter combination without a
+  login, that a `page` above 10 is refused with a free `400`, how to reach more
+  reviews (split by `stars`, `search` or `language`, see
+  `pagination.reachablePages`), and that each page fetched is billed as one
+  request.
+
 ## 0.16.0
 
 - `skyscanner_flights`, `skyscanner_hotels`, `skyscanner_carhire` and

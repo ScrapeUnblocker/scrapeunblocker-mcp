@@ -7079,7 +7079,7 @@ export const PLUGINS: PluginInfo[] = [
     "category": "Reviews & Companies",
     "path": "/reviews/trustpilot",
     "fixed": {},
-    "description": "Returns a company's Trustpilot profile and reviews as JSON. `company` is the reviewed domain (e.g. `www.nike.com`). The response has a `company` summary (`trustScore`, `totalReviews`, `ratingDistribution` 1-5, `categories`, `contact`) and a `reviews` array - each with `url`, `rating`, `title`, `text`, `verified`, `verificationLevel`, `verificationSource`, `source`, `pending`, `merged`, `author` (name, country, review count, `id`, `image`, `profileUrl`, `reviewsOfThisCompany`), `reply` (the company's response, with dates) and `date` / `experiencedDate` / `updatedDate`. Page with `page`/`pages` (20 reviews per page), and filter with `stars`, `sort` (recency/relevancy), `language`, `date`, `search`, `verified` or `replies`.",
+    "description": "Returns a company's Trustpilot profile and reviews as JSON. `company` is the reviewed domain (e.g. `www.nike.com`). The response has a `company` summary (`trustScore`, `totalReviews`, `ratingDistribution` 1-5, `categories`, `contact`) and a `reviews` array - each with `url`, `rating`, `title`, `text`, `verified`, `verificationLevel`, `verificationSource`, `source`, `pending`, `merged`, `author` (name, country, review count, `id`, `image`, `profileUrl`, `reviewsOfThisCompany`), `reply` (the company's response, with dates) and `date` / `experiencedDate` / `updatedDate`. Page with `page`/`pages` (20 reviews per page, each page fetched is billed as one request: `pagesFetched`), and filter with `stars`, `sort` (recency/relevancy), `language`, `date`, `search`, `verified` or `replies`. Without a login Trustpilot shows 10 pages (200 reviews) of each filter combination; `pagination.reachablePages` says how many of `totalPages` can be fetched, and splitting by `stars` or `search` reaches older reviews.",
     "params": [
       {
         "name": "company",
@@ -7091,14 +7091,14 @@ export const PLUGINS: PluginInfo[] = [
         "name": "page",
         "type": "integer",
         "required": false,
-        "description": "1-based page to start from (20 reviews/page).",
+        "description": "1-based page to start from (20 reviews/page), up to 10: Trustpilot shows no more of one filter combination without a login. To reach more reviews, split the list with `stars`, `search` or `language`.",
         "default": 1
       },
       {
         "name": "pages",
         "type": "integer",
         "required": false,
-        "description": "How many consecutive pages to fetch from `page` onward (20 reviews each). Stops early at the last page.",
+        "description": "How many consecutive pages to fetch from `page` onward (20 reviews each). Stops early at the last page, or at page 10. Each page fetched is billed as one request (`pagesFetched`).",
         "default": 1
       },
       {
