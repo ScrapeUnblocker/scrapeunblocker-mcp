@@ -1,5 +1,7 @@
 # ScrapeUnblocker MCP server
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-scrapeunblocker-scrapeunblocker-mcp-ccdc9b2a/badge.svg)](https://www.tensorblock.co/mcp/servers/github-scrapeunblocker-scrapeunblocker-mcp-ccdc9b2a)
+
 A [Model Context Protocol](https://modelcontextprotocol.io) server that gives
 Claude (and any other MCP client) **web search and content extraction**: Google
 results, **any public web page** as Markdown, HTML or AI-parsed JSON, and 180+
