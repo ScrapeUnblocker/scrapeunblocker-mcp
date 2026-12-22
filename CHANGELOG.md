@@ -2,6 +2,11 @@
 
 All notable changes to `scrapeunblocker-mcp` are documented here.
 
+## 0.16.2
+
+- Plugin catalog: the Wish plugin is gone. Wish closed the wish.com store it
+  read, and the API deactivated it (its paths answer 410, not billed).
+
 ## 0.16.1
 
 - `trustpilot_reviews` (through `run_plugin`): the description now says that
